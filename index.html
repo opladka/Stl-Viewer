@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STL Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  /* ── DARK THEME (default) ── */
+  :root, [data-theme="dark"] {
+    --bg:        #0d0e10;
+    --panel:     #13151a;
+    --border:    #252830;
+    --accent:    #f0762a;
+    --accent2:   #e8c84a;
+    --text:      #c8ccd6;
+    --dim:       #555a66;
+    --canvas-bg: #0d0e10;
+    --hud-color: #555a66;
+    --shadow:    0 2px 12px rgba(0,0,0,0.5);
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+  }
+
+  /* ── LIGHT THEME ── */
+  [data-theme="light"] {
+    --bg:        #f0f1f4;
+    --panel:     #ffffff;
+    --border:    #dde0e8;
+    --accent:    #e05a10;
+    --accent2:   #9a7200;
+    --text:      #1e2130;
+    --dim:       #8890a4;
+    --canvas-bg: #e8eaf0;
+    --hud-color: #9098b0;
+    --shadow:    0 2px 12px rgba(0,0,0,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 10;
+    box-shadow: var(--shadow);
+    transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .logo span { color: var(--dim); }
+
+  .header-divider {
+    width: 1px; height: 28px;
+    background: var(--border);
+    flex-shrink: 0;
+    transition: background 0.25s;
+  }
+
+  .file-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .file-btn:hover { background: var(--accent); color: #fff; }
+  .file-btn svg { width: 14px; height: 14px; }
+
+  #file-input { display: none; }
+
+  .file-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.25s;
+  }
+  .file-name.loaded { color: var(--accent2); }
+
+  /* ── THEME TOGGLE ── */
+  .theme-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px; height: 34px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    cursor: pointer;
+    color: var(--dim);
+    flex-shrink: 0;
+    transition: all 0.2s;
+    overflow: hidden;
+  }
+  .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .theme-btn svg {
+    width: 16px; height: 16px;
+    position: absolute;
+    transition: opacity 0.25s, transform 0.35s cubic-bezier(.34,1.56,.64,1);
+  }
+  /* dark mode: show moon, hide sun */
+  [data-theme="dark"]  .icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+  [data-theme="dark"]  .icon-sun  { opacity: 0; transform: rotate(90deg) scale(0.5); }
+  /* light mode: show sun, hide moon */
+  [data-theme="light"] .icon-moon { opacity: 0; transform: rotate(-90deg) scale(0.5); }
+  [data-theme="light"] .icon-sun  { opacity: 1; transform: rotate(0deg) scale(1); }
+
+  /* ── MAIN LAYOUT ── */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .sidebar-section {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: border-color 0.25s;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    transition: color 0.25s;
+  }
+
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .stat-key { font-size: 11px; font-weight: 300; color: var(--dim); transition: color 0.25s; }
+  .stat-val { font-family: var(--mono); font-size: 11px; color: var(--text); transition: color 0.25s; }
+
+  .ctrl-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .ctrl-label { font-size: 12px; font-weight: 300; color: var(--text); transition: color 0.25s; }
+
+  .toggle { position: relative; width: 34px; height: 18px; }
+  .toggle input { display: none; }
+  .toggle-track {
+    position: absolute; inset: 0;
+    background: var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--dim);
+    top: 3px; left: 3px;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle input:checked + .toggle-track { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+  .toggle input:checked + .toggle-track::after { transform: translateX(16px); background: var(--accent); }
+
+  .slider-row { margin-bottom: 10px; }
+  .slider-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .slider-val { font-family: var(--mono); font-size: 11px; color: var(--accent2); transition: color 0.25s; }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    transition: background 0.25s;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+
+  .color-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  input[type=color] {
+    -webkit-appearance: none;
+    width: 28px; height: 20px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: none;
+    cursor: pointer;
+    padding: 1px;
+    transition: border-color 0.25s;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: none; border-radius: 2px; }
+
+  .view-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .view-btn {
+    padding: 6px 4px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .view-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .reset-btn {
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 4px;
+  }
+  .reset-btn:hover { border-color: var(--dim); color: var(--text); }
+
+  /* ── CANVAS AREA ── */
+  .canvas-wrap { flex: 1; position: relative; overflow: hidden; }
+  #canvas { display: block; width: 100%; height: 100%; }
+
+  /* Drop overlay — shown before any file loads, gone permanently after */
+  .drop-overlay {
+    position: absolute; inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  /* .gone = permanently hidden after first successful load */
+  .drop-overlay.gone { display: none !important; }
+
+  .drop-icon { width: 64px; height: 64px; color: var(--text); opacity: 0.15; }
+  .drop-title { font-family: var(--mono); font-size: 18px; letter-spacing: 4px; color: var(--dim); text-transform: uppercase; }
+  .drop-sub   { font-size: 12px; color: var(--dim); opacity: 0.6; }
+
+  /* drag-active */
+  .canvas-wrap.drag-active::after {
+    content: 'DROP TO LOAD';
+    position: absolute; inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 22px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--canvas-bg));
+    border: 2px dashed var(--accent);
+    pointer-events: none;
+  }
+
+  /* HUD */
+  .hud {
+    position: absolute;
+    bottom: 16px; left: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--hud-color);
+    line-height: 1.8;
+    pointer-events: none;
+    transition: color 0.25s;
+  }
+  .hud span { opacity: 0.6; }
+
+  /* Loading bar */
+  .loading-bar {
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    transform: scaleX(0);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .loading-bar.active { opacity: 1; animation: load-anim 1.2s ease-in-out infinite; }
+  @keyframes load-anim {
+    0%   { transform: scaleX(0) translateX(0); }
+    50%  { transform: scaleX(0.6) translateX(70%); }
+    100% { transform: scaleX(0) translateX(200%); }
+  }
+
+  /* Axes legend */
+  .axes-legend {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text);
+    pointer-events: none;
+    transition: color 0.25s;
+  }
+  .axis-item { display: flex; align-items: center; gap: 6px; }
+  .axis-dot  { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* Scrollbar */
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── CREDITS OVERLAY ── */
+  .credits {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .credits-card {
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    border-radius: 6px;
+    padding: 10px 14px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    transition: background 0.25s, border-color 0.25s;
+    min-width: 170px;
+  }
+
+  .credits-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .credits-title::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 1px;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+
+  .credits-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 5px;
+  }
+  .credits-row:last-child { margin-bottom: 0; }
+
+  .credits-key {
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 300;
+    color: var(--dim);
+    white-space: nowrap;
+    transition: color 0.25s;
+  }
+
+  .credits-val {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text);
+    text-align: right;
+    transition: color 0.25s;
+  }
+
+  .credits-val a {
+    color: var(--accent2);
+    text-decoration: none;
+    pointer-events: all;
+    transition: color 0.15s;
+  }
+  .credits-val a:hover { color: var(--accent); }
+
+  .credits-divider {
+    width: 100%;
+    height: 1px;
+    background: var(--border);
+    margin: 7px 0;
+    opacity: 0.5;
+    transition: background 0.25s;
+  }
+
+  .credits-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 0.5px;
+  }
+
+  .credits-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.7;
+    animation: pulse-dot 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 0.7; transform: scale(1); }
+    50%       { opacity: 0.3; transform: scale(0.7); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">STL<span>//</span>VIEW</div>
+  <div class="header-divider"></div>
+
+  <label class="file-btn" for="file-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+    OPEN FILE
+  </label>
+  <input type="file" id="file-input" accept=".stl">
+
+  <span class="file-name" id="file-name">no file loaded — drop or open an .stl file</span>
+
+  <!-- Light / Dark toggle -->
+  <button class="theme-btn" id="theme-toggle" title="Toggle light / dark mode">
+    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+    </svg>
+    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="5"/>
+      <line x1="12" y1="1"  x2="12" y2="3"/>
+      <line x1="12" y1="21" x2="12" y2="23"/>
+      <line x1="4.22" y1="4.22"   x2="5.64" y2="5.64"/>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+      <line x1="1"  y1="12" x2="3"  y2="12"/>
+      <line x1="21" y1="12" x2="23" y2="12"/>
+      <line x1="4.22" y1="19.78"  x2="5.64" y2="18.36"/>
+      <line x1="18.36" y1="5.64"  x2="19.78" y2="4.22"/>
+    </svg>
+  </button>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+
+    <div class="sidebar-section">
+      <div class="section-label">Geometry</div>
+      <div class="stat-row"><span class="stat-key">Triangles</span><span class="stat-val" id="s-tris">—</span></div>
+      <div class="stat-row"><span class="stat-key">Vertices</span><span class="stat-val" id="s-verts">—</span></div>
+      <div class="stat-row"><span class="stat-key">File Size</span><span class="stat-val" id="s-size">—</span></div>
+      <div class="stat-row"><span class="stat-key">Format</span><span class="stat-val" id="s-fmt">—</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Bounding Box</div>
+      <div class="stat-row"><span class="stat-key">Width X</span><span class="stat-val" id="bb-x">—</span></div>
+      <div class="stat-row"><span class="stat-key">Depth Y</span><span class="stat-val" id="bb-y">—</span></div>
+      <div class="stat-row"><span class="stat-key">Height Z</span><span class="stat-val" id="bb-z">—</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Display</div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Wireframe</span>
+        <label class="toggle"><input type="checkbox" id="tog-wire"><span class="toggle-track"></span></label>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Flat Shading</span>
+        <label class="toggle"><input type="checkbox" id="tog-flat"><span class="toggle-track"></span></label>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Grid</span>
+        <label class="toggle"><input type="checkbox" id="tog-grid" checked><span class="toggle-track"></span></label>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">Axes</span>
+        <label class="toggle"><input type="checkbox" id="tog-axes" checked><span class="toggle-track"></span></label>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Material</div>
+      <div class="slider-row">
+        <div class="slider-top">
+          <span class="ctrl-label">Roughness</span>
+          <span class="slider-val" id="v-rough">0.40</span>
+        </div>
+        <input type="range" id="sl-rough" min="0" max="1" step="0.01" value="0.4">
+      </div>
+      <div class="slider-row">
+        <div class="slider-top">
+          <span class="ctrl-label">Metalness</span>
+          <span class="slider-val" id="v-metal">0.30</span>
+        </div>
+        <input type="range" id="sl-metal" min="0" max="1" step="0.01" value="0.3">
+      </div>
+      <div class="color-row">
+        <span class="ctrl-label">Model Color</span>
+        <input type="color" id="col-model" value="#aec6e8">
+      </div>
+      <div class="color-row">
+        <span class="ctrl-label">Background</span>
+        <input type="color" id="col-bg" value="#0d0e10">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">View Presets</div>
+      <div class="view-grid">
+        <button class="view-btn" data-view="front">FRONT</button>
+        <button class="view-btn" data-view="back">BACK</button>
+        <button class="view-btn" data-view="top">TOP</button>
+        <button class="view-btn" data-view="bottom">BTM</button>
+        <button class="view-btn" data-view="left">LEFT</button>
+        <button class="view-btn" data-view="right">RIGHT</button>
+      </div>
+      <button class="reset-btn" id="btn-reset">↺ RESET CAMERA</button>
+    </div>
+
+  </aside>
+
+  <div class="canvas-wrap" id="canvas-wrap">
+    <div class="loading-bar" id="loading-bar"></div>
+    <canvas id="canvas"></canvas>
+
+    <!-- Drop overlay — permanently removed via .gone class once file loads -->
+    <div class="drop-overlay" id="drop-overlay">
+      <svg class="drop-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="8" y="16" width="48" height="36" rx="3"/>
+        <path d="M22 16V10a2 2 0 012-2h16a2 2 0 012 2v6"/>
+        <line x1="32" y1="28" x2="32" y2="40"/>
+        <polyline points="26 34 32 28 38 34"/>
+      </svg>
+      <div class="drop-title">Drop STL File</div>
+      <div class="drop-sub">or use the Open File button above</div>
+    </div>
+
+    <div class="axes-legend" id="axes-legend">
+      <div class="axis-item"><div class="axis-dot" style="background:#ff4444"></div>X</div>
+      <div class="axis-item"><div class="axis-dot" style="background:#44ff88"></div>Y</div>
+      <div class="axis-item"><div class="axis-dot" style="background:#4488ff"></div>Z</div>
+    </div>
+
+    <div class="hud">
+      <span>LMB</span> Rotate &nbsp;&nbsp; <span>RMB</span> Pan &nbsp;&nbsp; <span>Scroll</span> Zoom
+    </div>
+
+    <!-- Credits Overlay -->
+    <div class="credits">
+      <div class="credits-card">
+        <div class="credits-title">About</div>
+
+        <div class="credits-row">
+          <span class="credits-val">A Project By Rakshit Dogra</span>
+        </div>
+        <div class="credits-row">
+          <span class="credits-key">Version</span>
+          <span class="credits-val">2.14.7</span>
+        </div>
+
+        <div class="credits-divider"></div>
+
+        <div class="credits-row">
+          <span class="credits-key">3D Engine</span>
+          <span class="credits-val"><a href="https://threejs.org" target="_blank">Three.js r128</a></span>
+        </div>
+        <div class="credits-row">
+          <span class="credits-key">Renderer</span>
+          <span class="credits-val">WebGL 2.0</span>
+        </div>
+
+        <div class="credits-divider"></div>
+
+        <div style="display:flex; justify-content:flex-end;">
+          <span class="credits-badge">
+            <span class="credits-dot"></span>
+            WebGL Active
+          </span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── Theme state ──────────────────────────────────────────────────────────────
+const html = document.documentElement;
+let isDark = true;
+
+const THEME_BG   = { dark: '#0d0e10', light: '#e8eaf0' };
+const THEME_GRID = {
+  dark:  { c1: 0x252830, c2: 0x1a1c22 },
+  light: { c1: 0xbfc4d4, c2: 0xcdd2e2 },
+};
+
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  isDark = !isDark;
+  const t = isDark ? 'dark' : 'light';
+  html.setAttribute('data-theme', t);
+  // Sync Three.js background (only if user hasn't overridden it)
+  const bg = THEME_BG[t];
+  scene.background = new THREE.Color(bg);
+  document.getElementById('col-bg').value = bg;
+  // Rebuild grid with matching colors
+  rebuildGrid();
+});
+
+// ─── Three.js Setup ───────────────────────────────────────────────────────────
+const canvas   = document.getElementById('canvas');
+const wrap     = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene  = new THREE.Scene();
+scene.background = new THREE.Color(THEME_BG.dark);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.001, 10000);
+camera.position.set(0, 0, 5);
+
+// ─── Lighting ─────────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.2);
+keyLight.position.set(5, 8, 5); keyLight.castShadow = true;
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0x8ab4f8, 0.5);
+fillLight.position.set(-5, 2, -3); scene.add(fillLight);
+const rimLight = new THREE.DirectionalLight(0xffeedd, 0.3);
+rimLight.position.set(0, -5, -5); scene.add(rimLight);
+
+// ─── Grid ─────────────────────────────────────────────────────────────────────
+let currentGrid = null;
+let gridSize = 10, gridY = 0;
+
+function rebuildGrid() {
+  if (currentGrid) scene.remove(currentGrid);
+  const g = THEME_GRID[isDark ? 'dark' : 'light'];
+  currentGrid = new THREE.GridHelper(gridSize, 20, g.c1, g.c2);
+  currentGrid.position.y = gridY;
+  currentGrid.visible = document.getElementById('tog-grid').checked;
+  scene.add(currentGrid);
+}
+rebuildGrid();
+
+// ─── Axes ─────────────────────────────────────────────────────────────────────
+const axesHelper = new THREE.AxesHelper(1);
+scene.add(axesHelper);
+
+// ─── Material state ───────────────────────────────────────────────────────────
+let modelMesh   = null;
+let wireMesh    = null;
+let modelColor  = '#aec6e8';
+let roughness   = 0.4;
+let metalness   = 0.3;
+let flatShading = false;
+
+function makeMaterial() {
+  return new THREE.MeshStandardMaterial({
+    color: modelColor, roughness, metalness,
+    flatShading, side: THREE.DoubleSide,
+  });
+}
+
+// ─── Orbit Controls ───────────────────────────────────────────────────────────
+const controls = (() => {
+  let isRot = false, isPan = false;
+  let lx = 0, ly = 0;
+  const sph = { theta: Math.PI*0.3, phi: Math.PI*0.35, radius: 5 };
+  const tgt = new THREE.Vector3(), tgtGoal = new THREE.Vector3();
+  let thetaG = sph.theta, phiG = sph.phi, radG = sph.radius;
+  const D = 0.12;
+
+  function sync() {
+    const sp = Math.sin(sph.phi);
+    camera.position.set(
+      tgt.x + sph.radius * sp * Math.sin(sph.theta),
+      tgt.y + sph.radius * Math.cos(sph.phi),
+      tgt.z + sph.radius * sp * Math.cos(sph.theta)
+    );
+    camera.lookAt(tgt);
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button===0) isRot=true;
+    if (e.button===2) isPan=true;
+    lx=e.clientX; ly=e.clientY;
+  });
+  window.addEventListener('mouseup', ()=>{ isRot=false; isPan=false; });
+  window.addEventListener('mousemove', e => {
+    const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+    if (isRot) {
+      thetaG -= dx*0.008;
+      phiG = Math.max(0.05, Math.min(Math.PI-0.05, phiG - dy*0.008));
+    }
+    if (isPan) {
+      const right = new THREE.Vector3()
+        .crossVectors(new THREE.Vector3().subVectors(camera.position, tgt).normalize(), camera.up)
+        .normalize();
+      const s = sph.radius * 0.001;
+      tgtGoal.addScaledVector(right, -dx*s);
+      tgtGoal.addScaledVector(camera.up.clone().normalize(), dy*s);
+    }
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    radG = Math.max(0.01, Math.min(5000, radG*(1+e.deltaY*0.001)));
+  }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  let ltd = 0;
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length===1){ isRot=true; lx=e.touches[0].clientX; ly=e.touches[0].clientY; }
+    else if (e.touches.length===2){ isRot=false; ltd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); }
+  }, {passive:true});
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (e.touches.length===1 && isRot){
+      const dx=e.touches[0].clientX-lx, dy=e.touches[0].clientY-ly;
+      lx=e.touches[0].clientX; ly=e.touches[0].clientY;
+      thetaG -= dx*0.012;
+      phiG = Math.max(0.05, Math.min(Math.PI-0.05, phiG-dy*0.012));
+    } else if (e.touches.length===2){
+      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      radG = Math.max(0.01, Math.min(5000, radG*ltd/d)); ltd=d;
+    }
+  }, {passive:false});
+  canvas.addEventListener('touchend', ()=>{ isRot=false; });
+
+  return {
+    tick() {
+      sph.theta  += (thetaG - sph.theta)  * D;
+      sph.phi    += (phiG   - sph.phi)    * D;
+      sph.radius += (radG   - sph.radius) * D;
+      tgt.lerp(tgtGoal, D);
+      sync();
+    },
+    reset(pos, rad) {
+      thetaG = pos?.theta ?? Math.PI*0.3;
+      phiG   = pos?.phi   ?? Math.PI*0.35;
+      radG   = rad ?? 5;
+      tgtGoal.set(0,0,0);
+      sph.theta = thetaG + 0.001;
+    },
+    setView(theta, phi) { thetaG=theta; phiG=phi; },
+    setRadius(r) { radG=r; },
+  };
+})();
+
+// ─── Resize ───────────────────────────────────────────────────────────────────
+function onResize() {
+  const w=wrap.clientWidth, h=wrap.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(onResize).observe(wrap);
+onResize();
+
+// ─── Render loop ─────────────────────────────────────────────────────────────
+(function loop(){ requestAnimationFrame(loop); controls.tick(); renderer.render(scene, camera); })();
+
+// ─── STL Parser ──────────────────────────────────────────────────────────────
+function parseSTL(buffer) {
+  const u8 = new Uint8Array(buffer);
+  let ascii = false;
+  if (buffer.byteLength > 84) {
+    const nBin = new DataView(buffer).getUint32(80, true);
+    if (Math.abs((84 + nBin*50) - buffer.byteLength) < 10) ascii = false;
+    else ascii = /solid\s/i.test(String.fromCharCode(...u8.slice(0,80)));
+  } else {
+    ascii = /solid\s/i.test(new TextDecoder().decode(u8.slice(0, Math.min(256, u8.length))));
+  }
+  document.getElementById('s-fmt').textContent = ascii ? 'ASCII' : 'Binary';
+  const { positions, normals } = ascii
+    ? parseASCII(new TextDecoder().decode(buffer))
+    : parseBinary(buffer);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal',   new THREE.BufferAttribute(normals,   3));
+  return geo;
+}
+
+function parseASCII(text) {
+  const nRe = /facet\s+normal\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;
+  const vRe = /vertex\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;
+  const ns=[], vs=[]; let m;
+  while ((m=nRe.exec(text))!==null) ns.push(+m[1],+m[2],+m[3]);
+  while ((m=vRe.exec(text))!==null) vs.push(+m[1],+m[2],+m[3]);
+  const n = Math.min(ns.length/3, vs.length/9);
+  const pos=new Float32Array(n*9), nor=new Float32Array(n*9);
+  for (let i=0;i<n;i++) for (let v=0;v<3;v++) {
+    pos[i*9+v*3]=vs[i*9+v*3]; pos[i*9+v*3+1]=vs[i*9+v*3+1]; pos[i*9+v*3+2]=vs[i*9+v*3+2];
+    nor[i*9+v*3]=ns[i*3];     nor[i*9+v*3+1]=ns[i*3+1];     nor[i*9+v*3+2]=ns[i*3+2];
+  }
+  return { positions:pos, normals:nor };
+}
+
+function parseBinary(buffer) {
+  const dv=new DataView(buffer), n=dv.getUint32(80,true);
+  const pos=new Float32Array(n*9), nor=new Float32Array(n*9);
+  let off=84;
+  for (let i=0;i<n;i++) {
+    const nx=dv.getFloat32(off,true), ny=dv.getFloat32(off+4,true), nz=dv.getFloat32(off+8,true); off+=12;
+    for (let v=0;v<3;v++){
+      const idx=i*9+v*3;
+      pos[idx]=dv.getFloat32(off,true); pos[idx+1]=dv.getFloat32(off+4,true); pos[idx+2]=dv.getFloat32(off+8,true);
+      nor[idx]=nx; nor[idx+1]=ny; nor[idx+2]=nz;
+      off+=12;
+    }
+    off+=2;
+  }
+  return { positions:pos, normals:nor };
+}
+
+// ─── Load Mesh ────────────────────────────────────────────────────────────────
+let defaultRadius = 5;
+
+function loadSTL(buffer, name, size) {
+  const lb = document.getElementById('loading-bar');
+  lb.classList.add('active');
+  if (modelMesh) { scene.remove(modelMesh); modelMesh.geometry.dispose(); modelMesh=null; }
+  if (wireMesh)  { scene.remove(wireMesh);  wireMesh.geometry.dispose();  wireMesh=null;  }
+
+  setTimeout(() => {
+    try {
+      const geo = parseSTL(buffer);
+      geo.computeBoundingBox();
+      const bbox=geo.boundingBox;
+      const sz=new THREE.Vector3(); bbox.getSize(sz);
+      const c=new THREE.Vector3();  bbox.getCenter(c);
+      geo.translate(-c.x, -c.y, -c.z);
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+
+      modelMesh = new THREE.Mesh(geo, makeMaterial());
+      modelMesh.castShadow = modelMesh.receiveShadow = true;
+      scene.add(modelMesh);
+
+      wireMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0x1a2a3a, wireframe: true, transparent: true,
+        opacity: document.getElementById('tog-wire').checked ? 0.15 : 0,
+      }));
+      scene.add(wireMesh);
+
+      const maxDim = Math.max(sz.x, sz.y, sz.z);
+      const dist   = (maxDim/2) / Math.tan(camera.fov * Math.PI / 360) * 2.2;
+      defaultRadius = dist;
+      controls.reset(null, dist); controls.setRadius(dist);
+      axesHelper.scale.setScalar(maxDim * 0.6);
+
+      // Rebuild grid to match current theme + model footprint
+      gridSize = Math.max(sz.x, sz.z) * 3;
+      gridY    = -sz.y/2 - 0.001;
+      rebuildGrid();
+
+      // Stats
+      document.getElementById('s-tris').textContent  = (geo.attributes.position.count/3).toLocaleString();
+      document.getElementById('s-verts').textContent = geo.attributes.position.count.toLocaleString();
+      document.getElementById('s-size').textContent  = fmtBytes(size);
+      document.getElementById('bb-x').textContent    = sz.x.toFixed(3);
+      document.getElementById('bb-y').textContent    = sz.y.toFixed(3);
+      document.getElementById('bb-z').textContent    = sz.z.toFixed(3);
+
+      // ── Permanently remove the drop overlay ──
+      document.getElementById('drop-overlay').classList.add('gone');
+      const fn = document.getElementById('file-name');
+      fn.textContent = name;
+      fn.classList.add('loaded');
+
+    } catch(e) {
+      console.error(e);
+      alert('Failed to parse STL file. Please verify the file is valid.');
+    }
+    lb.classList.remove('active');
+  }, 50);
+}
+
+function fmtBytes(b) {
+  if (b<1024) return b+' B';
+  if (b<1048576) return (b/1024).toFixed(1)+' KB';
+  return (b/1048576).toFixed(2)+' MB';
+}
+
+// ─── File input ───────────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  const f=e.target.files[0]; if (!f) return;
+  const r=new FileReader();
+  r.onload=ev=>loadSTL(ev.target.result, f.name, f.size);
+  r.readAsArrayBuffer(f);
+  e.target.value='';
+});
+
+// ─── Drag & Drop ──────────────────────────────────────────────────────────────
+wrap.addEventListener('dragover',  e=>{ e.preventDefault(); wrap.classList.add('drag-active'); });
+wrap.addEventListener('dragleave', ()=> wrap.classList.remove('drag-active'));
+wrap.addEventListener('drop', e => {
+  e.preventDefault(); wrap.classList.remove('drag-active');
+  const f=e.dataTransfer.files[0]; if (!f) return;
+  if (!f.name.toLowerCase().endsWith('.stl')) { alert('Please drop an .stl file'); return; }
+  const r=new FileReader();
+  r.onload=ev=>loadSTL(ev.target.result, f.name, f.size);
+  r.readAsArrayBuffer(f);
+});
+
+// ─── Sidebar Controls ────────────────────────────────────────────────────────
+document.getElementById('tog-wire').addEventListener('change', e => {
+  if (wireMesh) wireMesh.material.opacity = e.target.checked ? 0.15 : 0;
+});
+document.getElementById('tog-flat').addEventListener('change', e => {
+  flatShading = e.target.checked;
+  if (modelMesh) { modelMesh.material.flatShading=flatShading; modelMesh.material.needsUpdate=true; }
+});
+document.getElementById('tog-grid').addEventListener('change', e => {
+  if (currentGrid) currentGrid.visible = e.target.checked;
+});
+document.getElementById('tog-axes').addEventListener('change', e => {
+  axesHelper.visible = e.target.checked;
+  document.getElementById('axes-legend').style.opacity = e.target.checked ? '1' : '0';
+});
+document.getElementById('sl-rough').addEventListener('input', e => {
+  roughness = parseFloat(e.target.value);
+  document.getElementById('v-rough').textContent = roughness.toFixed(2);
+  if (modelMesh) modelMesh.material.roughness = roughness;
+});
+document.getElementById('sl-metal').addEventListener('input', e => {
+  metalness = parseFloat(e.target.value);
+  document.getElementById('v-metal').textContent = metalness.toFixed(2);
+  if (modelMesh) modelMesh.material.metalness = metalness;
+});
+document.getElementById('col-model').addEventListener('input', e => {
+  modelColor = e.target.value;
+  if (modelMesh) modelMesh.material.color.set(modelColor);
+});
+document.getElementById('col-bg').addEventListener('input', e => {
+  scene.background = new THREE.Color(e.target.value);
+});
+document.getElementById('btn-reset').addEventListener('click', () => controls.reset(null, defaultRadius));
+
+const viewMap = {
+  front:  [0,         Math.PI/2],
+  back:   [Math.PI,   Math.PI/2],
+  top:    [0,         0.02],
+  bottom: [0,         Math.PI-0.02],
+  left:   [-Math.PI/2, Math.PI/2],
+  right:  [Math.PI/2,  Math.PI/2],
+};
+document.querySelectorAll('.view-btn').forEach(btn => {
+  btn.addEventListener('click', ()=>{
+    const [theta,phi]=viewMap[btn.dataset.view];
+    controls.setView(theta, phi);
+  });
+});
+</script>
+</body>
+</html>
